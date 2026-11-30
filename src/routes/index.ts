@@ -3,6 +3,7 @@ import { Router } from "express";
 import { config } from "../config/app";
 import auditLogRouter from "./audit/auditLog.routes";
 import authRouter from "./auth/auth.routes";
+import businessPreferencesRouter from "./preferences/businessPreferences.routes";
 import classAssignmentRouter from "./class/classAssignment.routes";
 import classRouter from "./class/class.routes";
 import subclassRouter from "./class/subclass.routes";
@@ -19,6 +20,7 @@ const router = Router();
 // API routes
 router.use("/admin/auth", authRouter);
 router.use("/admin/audit-logs", auditLogRouter);
+router.use("/admin/preferences", businessPreferencesRouter);
 router.use("/admin", adminRouter);
 router.use("/admin", roleRouter);
 

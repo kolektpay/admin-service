@@ -105,6 +105,9 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   "role.deleted": "Deleted Role",
   "role.permissions_updated": "Updated Role Permissions",
 
+  "preferences.updated": "Updated Settings",
+  "preferences.reset": "Reset Settings",
+
   "manager.created": "Created Manager",
   "business.created": "Created Business",
   "business.bank_added": "Added Bank Account",

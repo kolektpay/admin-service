@@ -38,6 +38,10 @@ export const AUDIT_ACTIONS = [
   "role.deleted",
   "role.permissions_updated",
 
+  // Business preferences (branding and locale shown to students and guardians)
+  "preferences.updated",
+  "preferences.reset",
+
   // Business onboarding and bank accounts
   "manager.created",
   "business.created",

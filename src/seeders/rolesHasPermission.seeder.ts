@@ -1,6 +1,10 @@
 import prisma from "../config/database";
 
-const MANAGER_ONLY_PERMISSIONS = ["admin.audit_logs.view_all"];
+const MANAGER_ONLY_PERMISSIONS = [
+  "admin.audit_logs.view_all",
+  // Changing the school's branding shown to students and guardians
+  "admin.preferences.update",
+];
 
 export const rolesHasPermissionSeeder = async () => {
   try {
