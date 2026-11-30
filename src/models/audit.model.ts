@@ -905,6 +905,37 @@ export class AuditModel {
     });
   }
 
+  /** Business preferences changed; metadata lists which fields. */
+  static async logPreferencesUpdated(
+    actor: AdminActor,
+    changedFields: string[],
+    db: DbClient = prisma,
+  ): Promise<void> {
+    await createAuditLog(db, {
+      data: {
+        ...auditActor(actor),
+        ...preferencesTarget(actor),
+        result: "success",
+        action: "preferences.updated" as const,
+        status: `preferences_updated: ${changedFields.join(", ")}`,
+        metadata: { targetName: "Preferences", changedFields },
+      },
+    });
+  }
+
+  static async logPreferencesReset(actor: AdminActor, db: DbClient = prisma): Promise<void> {
+    await createAuditLog(db, {
+      data: {
+        ...auditActor(actor),
+        ...preferencesTarget(actor),
+        result: "success",
+        action: "preferences.reset" as const,
+        status: "preferences_reset",
+        metadata: { targetName: "Preferences" },
+      },
+    });
+  }
+
   static async logRolePermissionsUpdated(
     actor: AdminActor,
     roleId: bigint,
@@ -929,6 +960,12 @@ const auditActor = (actor: AdminActor) => ({
   userId: actor.userId,
   businessId: actor.businessId,
   ipAddress: actor.ip,
+});
+
+/** A business's preferences; one set per business, so the business id names it. */
+const preferencesTarget = (actor: AdminActor) => ({
+  targetType: "preferences",
+  targetId: String(actor.businessId),
 });
 
 /** The administrator an admin.* action was performed on. */

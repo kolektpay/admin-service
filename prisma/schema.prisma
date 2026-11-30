@@ -20,41 +20,43 @@ model UserHasRole {
 }
 
 model Users {
-  email               String              @unique
-  firstName           String              @map("first_name")
-  lastName            String              @map("last_name")
-  password            String
-  createdAt           DateTime            @default(now()) @map("created_at")
-  updatedAt           DateTime            @updatedAt @map("updated_at")
-  emailVerifiedAt     DateTime?           @map("email_verified_at")
-  id                  String              @id @default(uuid()) @db.Uuid
-  phoneNumber         String?             @map("phone_number") @db.VarChar(15)
-  lastLoggedInAt      DateTime?           @map("last_logged_in_at")
-  mustChangePassword  Boolean?            @map("must_change_password")
-  passwordCreatedAt   DateTime?           @map("password_created_at")
-  passwordExpiresAt   DateTime?           @map("password_expires_at")
-  failedLoginCount    Int                 @default(0) @map("failed_login_count")
-  totpEnabled         Boolean             @default(false) @map("totp_enabled")
-  userSecret          String?             @map("user_secret")
-  totpTempExpiresAt   DateTime?           @map("totp_temp_expires_at")
-  totpTempSecret      String?             @map("totp_temp_secret")
-  totpSecret          String?             @map("totp_secret")
-  onBoardTracker      onBoardTrackerType  @default(unknown)
-  otpSecret           String?             @map("otp_secret")
-  otpExpiresAt        DateTime?           @map("otp_expires_at")
-  createdBy           String?             @map("created_by") @db.Uuid
-  blockReason         String?             @map("block_reason")
-  totpRequired        Boolean?            @default(true) @map("totp_required")
-  deletedAt           DateTime?           @map("deleted_at")
-  expectedReturnDate  DateTime?           @map("expected_return_date") @db.Date
-  leaveReason         String?             @map("leave_reason")
-  status              UserStatus          @default(inactive)
-  auditLogs           AuditLogs[]
-  passwordHistories   PasswordHistory[]
-  businesses          UserBusiness[]
-  userHasRoles        UserHasRole[]
-  passwordResetTokens UserPasswordReset[]
-  tokens              UserTokens[]
+  email                   String                     @unique
+  firstName               String                     @map("first_name")
+  lastName                String                     @map("last_name")
+  password                String
+  createdAt               DateTime                   @default(now()) @map("created_at")
+  updatedAt               DateTime                   @updatedAt @map("updated_at")
+  emailVerifiedAt         DateTime?                  @map("email_verified_at")
+  id                      String                     @id @default(uuid()) @db.Uuid
+  phoneNumber             String?                    @map("phone_number") @db.VarChar(15)
+  lastLoggedInAt          DateTime?                  @map("last_logged_in_at")
+  mustChangePassword      Boolean?                   @map("must_change_password")
+  passwordCreatedAt       DateTime?                  @map("password_created_at")
+  passwordExpiresAt       DateTime?                  @map("password_expires_at")
+  failedLoginCount        Int                        @default(0) @map("failed_login_count")
+  totpEnabled             Boolean                    @default(false) @map("totp_enabled")
+  userSecret              String?                    @map("user_secret")
+  totpTempExpiresAt       DateTime?                  @map("totp_temp_expires_at")
+  totpTempSecret          String?                    @map("totp_temp_secret")
+  totpSecret              String?                    @map("totp_secret")
+  onBoardTracker          onBoardTrackerType         @default(unknown)
+  otpSecret               String?                    @map("otp_secret")
+  otpExpiresAt            DateTime?                  @map("otp_expires_at")
+  createdBy               String?                    @map("created_by") @db.Uuid
+  blockReason             String?                    @map("block_reason")
+  totpRequired            Boolean?                   @default(true) @map("totp_required")
+  deletedAt               DateTime?                  @map("deleted_at")
+  expectedReturnDate      DateTime?                  @map("expected_return_date") @db.Date
+  leaveReason             String?                    @map("leave_reason")
+  status                  UserStatus                 @default(inactive)
+  auditLogs               AuditLogs[]
+  passwordHistories       PasswordHistory[]
+  businesses              UserBusiness[]
+  userHasRoles            UserHasRole[]
+  passwordResetTokens     UserPasswordReset[]
+  tokens                  UserTokens[]
+  preferencesUpdated      BusinessPreferences[]
+  preferenceImagesUpdated BusinessPreferenceImages[]
 
   @@map("users")
 }
@@ -212,8 +214,74 @@ model Businesses {
   subclasses                       Subclasses[]
   students_has_wallets             StudentsHasWallets[]
   userBusinesses                   UserBusiness[]
+  preferences                      BusinessPreferences?
+  preferenceImages                 BusinessPreferenceImages[]
 
   @@map("businesses")
+}
+
+/// How a business appears to its students and guardians: name, logo, colours
+/// and locale. Configured by the business's administrators in admin-service and
+/// served without authentication by user-service, so every column here must be
+/// safe to show publicly. A business with no row uses Kolekt's defaults.
+model BusinessPreferences {
+  id                    BigInt           @id @default(autoincrement())
+  businessId            BigInt           @unique @map("business_id")
+  // Branding & theme
+  /// Shown instead of the registered business name when set
+  displayName           String?          @map("display_name") @db.VarChar(100)
+  tagline               String?          @db.VarChar(100)
+  /// #RRGGBB hex colours
+  primaryColor          String?          @map("primary_color") @db.VarChar(7)
+  secondaryColor        String?          @map("secondary_color") @db.VarChar(7)
+  // Payment receipt
+  receiptSubtitle       String?          @map("receipt_subtitle") @db.VarChar(150)
+  receiptWatermarkText  String?          @map("receipt_watermark_text") @db.VarChar(40)
+  receiptShowWatermark  Boolean?         @map("receipt_show_watermark")
+  receiptAddressLine1   String?          @map("receipt_address_line1") @db.VarChar(255)
+  receiptAddressLine2   String?          @map("receipt_address_line2") @db.VarChar(255)
+  receiptSignatoryTitle String?          @map("receipt_signatory_title") @db.VarChar(60)
+  receiptSignatoryName  String?          @map("receipt_signatory_name") @db.VarChar(100)
+  // Institution profile & contact
+  contactEmail          String?          @map("contact_email") @db.VarChar(255)
+  contactPhone          String?          @map("contact_phone") @db.VarChar(20)
+  website               String?          @db.VarChar(255)
+  address               String?          @db.VarChar(500)
+  // Academic configuration
+  institutionType       InstitutionType? @map("institution_type")
+  /// e.g. 2024/2025
+  academicSession       String?          @map("academic_session") @db.VarChar(9)
+  /// e.g. First Term, Second Semester
+  academicTerm          String?          @map("academic_term") @db.VarChar(50)
+  /// The administrator who last changed these preferences
+  updatedBy             String?          @map("updated_by") @db.Uuid
+  createdAt             DateTime         @default(now()) @map("created_at")
+  updatedAt             DateTime         @updatedAt @map("updated_at")
+  business              Businesses       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  updatedByUser         Users?           @relation(fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@map("business_preferences")
+}
+
+/// Images a business uploads in its preferences: the app logo, the receipt
+/// crest and the cashier's signature. One of each kind per business, stored as
+/// raw bytes (PNG, JPEG or WebP, at most 1 MB).
+model BusinessPreferenceImages {
+  id            BigInt              @id @default(autoincrement())
+  businessId    BigInt              @map("business_id")
+  kind          PreferenceImageKind
+  /// Never select this except to serve the image
+  data          Bytes
+  mimeType      String              @map("mime_type") @db.VarChar(20)
+  size          Int
+  updatedBy     String?             @map("updated_by") @db.Uuid
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+  business      Businesses          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  updatedByUser Users?              @relation(fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@unique([businessId, kind])
+  @@map("business_preference_images")
 }
 
 model Permissions {
@@ -386,13 +454,13 @@ model Subclasses {
   id           BigInt                @id @default(autoincrement())
   name         String
   classId      BigInt                @map("class_id")
-  businessId   BigInt?                @map("business_id")
+  businessId   BigInt?               @map("business_id")
   createdAt    DateTime              @default(now()) @map("created_at")
   updatedAt    DateTime              @updatedAt @map("updated_at")
   paymentItems PaymentItemSubclass[]
   students     Students[]
   class        Classes               @relation(fields: [classId], references: [id], onDelete: Cascade)
-  business     Businesses?            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business     Businesses?           @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@unique([classId, businessId, name])
   @@index([businessId])
@@ -495,6 +563,17 @@ enum UserStatus {
   otp_verify
   on_leave
   blocked_by_admin
+}
+
+enum InstitutionType {
+  k12
+  tertiary
+}
+
+enum PreferenceImageKind {
+  logo
+  receipt_crest
+  signature
 }
 
 enum AuditActorType {

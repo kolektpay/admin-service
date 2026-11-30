@@ -426,6 +426,13 @@ export const PERMISSIONS = {
         type: "action",
         category: "admin",
       },
+      {
+        name: "admin.preferences.update",
+        description:
+          "Change the business's settings: branding, receipt, contact and academic configuration",
+        type: "action",
+        category: "admin",
+      },
     ],
   },
   students: {
