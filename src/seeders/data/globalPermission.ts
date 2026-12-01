@@ -331,7 +331,7 @@ export const PERMISSIONS = {
       },
       {
         name: "admin.class_management.delete_class",
-        description: "Delete subclasses",
+        description: "Delete subclasses.",
         type: "action",
         category: "admin",
       },
