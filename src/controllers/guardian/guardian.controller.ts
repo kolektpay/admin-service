@@ -126,7 +126,7 @@ export const enforcePasswordRotationHandler = async (
     return successResponse(res, "Password rotation enforced successfully.");
   } catch (error) {
     console.log(error);
-    return errorResponse(res, "Failed to enforce password rotation", 500);
+    return errorResponse(res, "Failed to enforce password rotation.", 500);
   }
 };
 
