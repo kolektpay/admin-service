@@ -216,6 +216,50 @@ const loadRecord = async (
   return toPreferencesRecord(business, row, images);
 };
 
+// ------------------------------------------------------------------
+// Organisation-wide reads
+// Each organisation has its own database, and every business in it is one of
+// its branches. Preferences are the same across all branches, but they are
+// saved under the branch of the admin who saved them. So the GET endpoints use
+// the most recently saved settings, and the most recently uploaded image of
+// each kind, whichever branch they were saved from.
+// ------------------------------------------------------------------
+
+// Only branches that have not been deleted count
+const activeBranch = { business: { deletedAt: null } } as const;
+
+/**
+ * The branch whose registered name, email, phone and address stand in for any
+ * setting not set: the one the settings were saved from, or else the oldest.
+ */
+const findFallbackBranch = async (businessId: bigint | undefined) => {
+  const business = await prisma.businesses.findFirst({
+    where: { deletedAt: null, ...(businessId !== undefined && { id: businessId }) },
+    orderBy: { id: "asc" },
+    select: businessSelect,
+  });
+  if (!business) throw businessNotFoundError();
+  return business;
+};
+
+/** The organisation's settings and images, as one record. */
+const loadOrganisationRecord = async () => {
+  const [row, images] = await Promise.all([
+    prisma.businessPreferences.findFirst({
+      where: activeBranch,
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      select: { ...preferencesSelect, businessId: true },
+    }),
+    prisma.businessPreferenceImages.findMany({
+      where: activeBranch,
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      distinct: ["kind"],
+      select: { ...imageInfoSelect, data: true },
+    }) as Promise<ImageInfo[]>,
+  ]);
+  return toPreferencesRecord(await findFallbackBranch(row?.businessId), row, images);
+};
+
 /** Records who changed something, which also moves the settings' updatedAt on. */
 const touchPreferences = (actor: AdminActor, db: Prisma.TransactionClient) =>
   db.businessPreferences.upsert({
@@ -239,12 +283,13 @@ export type ReceiptPreferencesRecord = Pick<BusinessPreferencesRecord, "business
 };
 
 /**
- * A business's settings, with defaults for anything not set, and each uploaded
- * image included as a data URL. Public: no token is needed, so receipt
- * settings (from getReceiptPreferences) and updatedBy are left out.
+ * The organisation's settings, the same for every branch, with defaults for
+ * anything not set and each uploaded image included as a data URL. Public: no
+ * token is needed, so receipt settings (from getReceiptPreferences) and
+ * updatedBy are left out.
  */
-export const getBusinessPreferences = async (businessId: bigint): Promise<BusinessSettingsRecord> => {
-  const record = await loadRecord(await findBusiness(businessId), prisma, { withImageData: true });
+export const getBusinessPreferences = async (): Promise<BusinessSettingsRecord> => {
+  const record = await loadOrganisationRecord();
   const { receipt, updatedBy, ...settings } = record;
   void receipt;
   void updatedBy;
@@ -252,12 +297,12 @@ export const getBusinessPreferences = async (businessId: bigint): Promise<Busine
 };
 
 /**
- * The actor's business receipt settings (crest, subtitle, watermark, address
- * lines, signatory and signature), with defaults for anything not set and each
- * image included as a data URL.
+ * The organisation's receipt settings (crest, subtitle, watermark, address
+ * lines, signatory and signature), the same for every branch, with defaults
+ * for anything not set and each image included as a data URL.
  */
-export const getReceiptPreferences = async (actor: AdminActor): Promise<ReceiptPreferencesRecord> => {
-  const record = await loadRecord(await findBusiness(actor.businessId), prisma, { withImageData: true });
+export const getReceiptPreferences = async (): Promise<ReceiptPreferencesRecord> => {
+  const record = await loadOrganisationRecord();
   return {
     businessId: record.businessId,
     businessName: record.businessName,
@@ -387,9 +432,11 @@ export const removePreferenceImage = async (
   });
 
 /** The image itself, for the admin frontend to display. */
-export const getPreferenceImage = async (actor: AdminActor, kind: PreferenceImageKind) => {
-  const image = await prisma.businessPreferenceImages.findUnique({
-    where: { businessId_kind: { businessId: actor.businessId, kind } },
+/** The organisation's image of this kind: the most recent upload from any branch. */
+export const getPreferenceImage = async (kind: PreferenceImageKind) => {
+  const image = await prisma.businessPreferenceImages.findFirst({
+    where: { ...activeBranch, kind },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     select: { data: true, mimeType: true, updatedAt: true },
   });
   if (!image) throw imageNotFoundError(kind);

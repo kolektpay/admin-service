@@ -18,7 +18,6 @@ import { preferenceImageUpload } from "../../middleware/preferenceImageUpload.mi
 import { validateRequest } from "../../middleware/validation.middleware";
 import { asyncHandler } from "../../utils/asyncHandler";
 import {
-  businessIdParamsSchema,
   preferenceImageParamsSchema,
   updateBusinessPreferencesSchema,
 } from "../../validations/businessPreferences.schema";
@@ -30,15 +29,16 @@ const validImageKind = validateRequest("params", preferenceImageParamsSchema);
 
 // ==========================================
 // Business Preferences (Settings page) Routes
-// GET /:businessId is public, so the dashboard can show a business's branding
-// before sign-in; it never includes receipt settings. Every other route takes
-// the business from the token, never from the request: any signed-in admin of
-// the business can read receipt settings and images, and changing anything
-// needs admin.preferences.update.
+// Each organisation has its own database and its preferences are the same
+// across all its branches, so the GET routes take no business ID. GET / is
+// public, so the dashboard can show the branding before sign-in; it never
+// includes receipt settings. Receipt settings and images need a signed-in
+// admin. Changes are saved under the admin's branch from the token, never
+// from the request, and need admin.preferences.update.
 // ==========================================
 
 // Protected: receipt settings are fetched separately from the rest of the
-// settings. Registered before /:businessId so "receipt" is never read as an ID.
+// settings.
 router.get(
   "/receipt",
   authenticateJWT,
@@ -46,12 +46,8 @@ router.get(
   asyncHandler(getReceiptPreferencesHandler),
 );
 
-// Public: no token. The business ID comes from the URL.
-router.get(
-  "/:businessId",
-  validateRequest("params", businessIdParamsSchema),
-  asyncHandler(getBusinessPreferencesHandler),
-);
+// Public: no token and no ID.
+router.get("/", asyncHandler(getBusinessPreferencesHandler));
 
 router.patch(
   "/",
