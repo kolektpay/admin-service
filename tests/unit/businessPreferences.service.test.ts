@@ -76,7 +76,7 @@ beforeEach(() => {
 
 describe("getBusinessPreferences", () => {
   it("returns the defaults, grouped by tab, for a business that has set nothing", async () => {
-    const preferences = await getBusinessPreferences(actor);
+    const preferences = await getBusinessPreferences(BUSINESS_ID);
 
     expect(preferences).toEqual({
       businessId: BUSINESS_ID,
@@ -86,18 +86,26 @@ describe("getBusinessPreferences", () => {
       academic: { institutionType: "k12", session: null, term: null },
       customized: false,
       updatedAt: null,
-      updatedBy: null,
     });
   });
 
   it("fills unset fields with defaults around the stored ones", async () => {
     prisma.businessPreferences.findUnique.mockResolvedValue(storedRow({ receiptShowWatermark: false }));
 
-    const preferences = await getBusinessPreferences(actor);
+    const preferences = await getBusinessPreferences(BUSINESS_ID);
 
     expect(preferences.branding).toMatchObject({ name: "G Schools", primaryColor: "#2563EB", secondaryColor: "#047857" });
     expect(preferences.academic).toEqual({ institutionType: "k12", session: "2024/2025", term: "First Term" });
-    expect(preferences).toMatchObject({ customized: true, updatedBy: { id: "staff-1", name: "Jane Smith" } });
+    expect(preferences).toMatchObject({ customized: true });
+  });
+
+  it("never names the admin who last changed them, since it is public", async () => {
+    prisma.businessPreferences.findUnique.mockResolvedValue(storedRow());
+
+    const preferences = await getBusinessPreferences(BUSINESS_ID);
+
+    expect(preferences).not.toHaveProperty("updatedBy");
+    expect(preferences).not.toHaveProperty("receipt");
   });
 
   it("puts each uploaded image in its tab, with the image itself as a data URL", async () => {
@@ -108,7 +116,7 @@ describe("getBusinessPreferences", () => {
       { kind: "receipt_crest", mimeType: "image/webp", size: 3, updatedAt, data: bytes },
     ]);
 
-    const preferences = await getBusinessPreferences(actor);
+    const preferences = await getBusinessPreferences(BUSINESS_ID);
 
     expect(prisma.businessPreferenceImages.findMany.mock.calls[0][0].select.data).toBe(true);
     expect(preferences.branding.logo).toEqual({
@@ -123,13 +131,13 @@ describe("getBusinessPreferences", () => {
   it("leaves out the receipt settings, which have their own endpoint", async () => {
     prisma.businessPreferences.findUnique.mockResolvedValue(storedRow({ receiptSignatoryName: "Authorized Bursar" }));
 
-    const preferences = await getBusinessPreferences(actor);
+    const preferences = await getBusinessPreferences(BUSINESS_ID);
 
     expect(preferences).not.toHaveProperty("receipt");
   });
 
   it("only reads the business in the token", async () => {
-    await getBusinessPreferences(actor);
+    await getBusinessPreferences(BUSINESS_ID);
 
     expect(prisma.businessPreferences.findUnique.mock.calls[0][0].where).toEqual({ businessId: BUSINESS_ID });
     expect(prisma.businessPreferenceImages.findMany.mock.calls[0][0].where).toEqual({ businessId: BUSINESS_ID });
@@ -138,8 +146,8 @@ describe("getBusinessPreferences", () => {
   it("returns 404 for a deleted business", async () => {
     prisma.businesses.findFirst.mockResolvedValue(null);
 
-    await expect(getBusinessPreferences(actor)).rejects.toMatchObject({ statusCode: 404, code: "BUSINESS_NOT_FOUND" });
-    await expect(getBusinessPreferences(actor)).rejects.toBeInstanceOf(AppError);
+    await expect(getBusinessPreferences(BUSINESS_ID)).rejects.toMatchObject({ statusCode: 404, code: "BUSINESS_NOT_FOUND" });
+    await expect(getBusinessPreferences(BUSINESS_ID)).rejects.toBeInstanceOf(AppError);
   });
 });
 

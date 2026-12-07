@@ -225,8 +225,12 @@ const touchPreferences = (actor: AdminActor, db: Prisma.TransactionClient) =>
     select: { id: true },
   });
 
-/** The settings without the receipt section, which has its own endpoint. */
-export type BusinessSettingsRecord = Omit<BusinessPreferencesRecord, "receipt">;
+/**
+ * The settings without the receipt section, which has its own endpoint, and
+ * without updatedBy: these are served without a token, so they must not name
+ * the admin who last changed them.
+ */
+export type BusinessSettingsRecord = Omit<BusinessPreferencesRecord, "receipt" | "updatedBy">;
 
 /** How receipts look: the receipt section, with the names a receipt is headed with. */
 export type ReceiptPreferencesRecord = Pick<BusinessPreferencesRecord, "businessId" | "businessName" | "receipt"> & {
@@ -235,14 +239,15 @@ export type ReceiptPreferencesRecord = Pick<BusinessPreferencesRecord, "business
 };
 
 /**
- * The actor's business settings, with defaults for anything not set, and each
- * uploaded image included as a data URL. Receipt settings are left out: they
- * come from getReceiptPreferences.
+ * A business's settings, with defaults for anything not set, and each uploaded
+ * image included as a data URL. Public: no token is needed, so receipt
+ * settings (from getReceiptPreferences) and updatedBy are left out.
  */
-export const getBusinessPreferences = async (actor: AdminActor): Promise<BusinessSettingsRecord> => {
-  const record = await loadRecord(await findBusiness(actor.businessId), prisma, { withImageData: true });
-  const { receipt, ...settings } = record;
+export const getBusinessPreferences = async (businessId: bigint): Promise<BusinessSettingsRecord> => {
+  const record = await loadRecord(await findBusiness(businessId), prisma, { withImageData: true });
+  const { receipt, updatedBy, ...settings } = record;
   void receipt;
+  void updatedBy;
   return settings;
 };
 

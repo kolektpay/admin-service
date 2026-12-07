@@ -133,26 +133,34 @@ const getImageKind = (req: Request) => PREFERENCE_IMAGE_SLUGS[req.params.kind as
 
 /**
  * @swagger
- * /api/v1/admin/preferences:
+ * /api/v1/admin/preferences/{businessId}:
  *   get:
- *     summary: View your business's settings
+ *     summary: View a business's settings
  *     description: |
  *       Everything on the Settings page except the receipt settings, for the
- *       business in your access token (receipt settings come from
- *       GET /api/v1/admin/preferences/receipt). Unset settings come back as
- *       their defaults. Any signed-in admin of the
- *       business can call it, so the dashboard can load the business's branding
- *       straight after login. No extra permission is needed. Each uploaded
- *       image comes with a dataUrl that can be used directly as an img src.
+ *       business in the URL (receipt settings come from
+ *       GET /api/v1/admin/preferences/receipt, which needs the access token).
+ *       Public: no access token is needed, so the dashboard can show the
+ *       business's branding before anyone signs in. Unset settings come back as
+ *       their defaults. Each uploaded image comes with a dataUrl that can be
+ *       used directly as an img src. updatedBy is not included.
  *     tags: [Preferences]
- *     security: [{ bearerAuth: [] }]
+ *     security: []
+ *     parameters:
+ *       - in: path
+ *         name: businessId
+ *         required: true
+ *         schema: { type: string, pattern: "^[1-9]\\d{0,18}$", example: "12" }
  *     responses:
  *       200:
- *         description: Settings fetched. The same as BusinessPreferences, without the receipt section
+ *         description: Settings fetched. The same as BusinessPreferences, without the receipt section and updatedBy
  *         content: { application/json: { schema: { $ref: '#/components/schemas/BusinessPreferencesResponse' } } }
- *       401: { description: Unauthorized - Invalid or missing access token }
- *       403: { description: No business in the token }
+ *       400:
+ *         description: businessId is not a positive whole number
+ *         content: { application/json: { schema: { $ref: '#/components/schemas/ValidationError' } } }
  *       404: { description: Business not found (BUSINESS_NOT_FOUND) }
+ *
+ * /api/v1/admin/preferences:
  *   patch:
  *     summary: Save your business's settings
  *     description: |
@@ -306,8 +314,9 @@ const getImageKind = (req: Request) => PREFERENCE_IMAGE_SLUGS[req.params.kind as
  *       403: { description: No business in the token, or missing admin.preferences.update }
  *       404: { description: Nothing uploaded for this kind (IMAGE_NOT_FOUND) }
  */
+// Public: validateRequest has already checked :businessId
 export const getBusinessPreferencesHandler = async (req: Request, res: Response): Promise<void> => {
-  const preferences = await getBusinessPreferences(getActor(req));
+  const preferences = await getBusinessPreferences(BigInt(req.params.businessId as string));
   successResponse(res, "Settings fetched successfully", preferences);
 };
 

@@ -18,6 +18,7 @@ import { preferenceImageUpload } from "../../middleware/preferenceImageUpload.mi
 import { validateRequest } from "../../middleware/validation.middleware";
 import { asyncHandler } from "../../utils/asyncHandler";
 import {
+  businessIdParamsSchema,
   preferenceImageParamsSchema,
   updateBusinessPreferencesSchema,
 } from "../../validations/businessPreferences.schema";
@@ -29,26 +30,27 @@ const validImageKind = validateRequest("params", preferenceImageParamsSchema);
 
 // ==========================================
 // Business Preferences (Settings page) Routes
-// The business is always taken from the token, never from the request.
-// Any signed-in admin of the business can read its settings, so the
-// dashboard can apply them on login; changing them needs
-// admin.preferences.update.
+// GET /:businessId is public, so the dashboard can show a business's branding
+// before sign-in; it never includes receipt settings. Every other route takes
+// the business from the token, never from the request: any signed-in admin of
+// the business can read receipt settings and images, and changing anything
+// needs admin.preferences.update.
 // ==========================================
 
-router.get(
-  "/",
-  authenticateJWT,
-  requireBusinessContext,
-  asyncHandler(getBusinessPreferencesHandler),
-);
-
-// Receipt settings are fetched separately from the rest of the settings.
-// Like GET /, any signed-in admin of the business can read them.
+// Protected: receipt settings are fetched separately from the rest of the
+// settings. Registered before /:businessId so "receipt" is never read as an ID.
 router.get(
   "/receipt",
   authenticateJWT,
   requireBusinessContext,
   asyncHandler(getReceiptPreferencesHandler),
+);
+
+// Public: no token. The business ID comes from the URL.
+router.get(
+  "/:businessId",
+  validateRequest("params", businessIdParamsSchema),
+  asyncHandler(getBusinessPreferencesHandler),
 );
 
 router.patch(
