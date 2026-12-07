@@ -3,6 +3,7 @@ import { Router } from "express";
 import {
   getBusinessPreferencesHandler,
   getPreferenceImageHandler,
+  getReceiptPreferencesHandler,
   removePreferenceImageHandler,
   resetBusinessPreferencesHandler,
   updateBusinessPreferencesHandler,
@@ -39,6 +40,15 @@ router.get(
   authenticateJWT,
   requireBusinessContext,
   asyncHandler(getBusinessPreferencesHandler),
+);
+
+// Receipt settings are fetched separately from the rest of the settings.
+// Like GET /, any signed-in admin of the business can read them.
+router.get(
+  "/receipt",
+  authenticateJWT,
+  requireBusinessContext,
+  asyncHandler(getReceiptPreferencesHandler),
 );
 
 router.patch(

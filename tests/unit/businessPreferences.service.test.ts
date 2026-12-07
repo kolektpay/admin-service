@@ -19,6 +19,7 @@ import {
   detectImageType,
   getBusinessPreferences,
   getPreferenceImage,
+  getReceiptPreferences,
   removePreferenceImage,
   resetBusinessPreferences,
   updateBusinessPreferences,
@@ -81,17 +82,6 @@ describe("getBusinessPreferences", () => {
       businessId: BUSINESS_ID,
       businessName: "G Schools Ltd",
       branding: { name: "G Schools Ltd", tagline: null, primaryColor: "#059669", secondaryColor: "#047857", logo: null },
-      receipt: {
-        crest: null,
-        subtitle: null,
-        watermarkText: "OFFICIAL RECEIPT",
-        showWatermark: true,
-        addressLine1: "23, Odofin Street, Lagos",
-        addressLine2: null,
-        signatoryTitle: "Cashier's Signature",
-        signatoryName: null,
-        signature: null,
-      },
       contact: { email: "info@gschools.ng", phone: "08012345678", website: null, address: "23, Odofin Street, Lagos" },
       academic: { institutionType: "k12", session: null, term: null },
       customized: false,
@@ -106,7 +96,6 @@ describe("getBusinessPreferences", () => {
     const preferences = await getBusinessPreferences(actor);
 
     expect(preferences.branding).toMatchObject({ name: "G Schools", primaryColor: "#2563EB", secondaryColor: "#047857" });
-    expect(preferences.receipt.showWatermark).toBe(false);
     expect(preferences.academic).toEqual({ institutionType: "k12", session: "2024/2025", term: "First Term" });
     expect(preferences).toMatchObject({ customized: true, updatedBy: { id: "staff-1", name: "Jane Smith" } });
   });
@@ -129,8 +118,14 @@ describe("getBusinessPreferences", () => {
       updatedAt,
       dataUrl: "data:image/png;base64,AQID",
     });
-    expect(preferences.receipt.crest?.url).toBe(`/api/v1/admin/preferences/images/receipt-crest?v=${updatedAt.getTime()}`);
-    expect(preferences.receipt.signature).toBeNull();
+  });
+
+  it("leaves out the receipt settings, which have their own endpoint", async () => {
+    prisma.businessPreferences.findUnique.mockResolvedValue(storedRow({ receiptSignatoryName: "Authorized Bursar" }));
+
+    const preferences = await getBusinessPreferences(actor);
+
+    expect(preferences).not.toHaveProperty("receipt");
   });
 
   it("only reads the business in the token", async () => {
@@ -145,6 +140,71 @@ describe("getBusinessPreferences", () => {
 
     await expect(getBusinessPreferences(actor)).rejects.toMatchObject({ statusCode: 404, code: "BUSINESS_NOT_FOUND" });
     await expect(getBusinessPreferences(actor)).rejects.toBeInstanceOf(AppError);
+  });
+});
+
+describe("getReceiptPreferences", () => {
+  it("returns the receipt defaults for a business that has set nothing", async () => {
+    const receipt = await getReceiptPreferences(actor);
+
+    expect(receipt).toEqual({
+      businessId: BUSINESS_ID,
+      businessName: "G Schools Ltd",
+      displayName: "G Schools Ltd",
+      receipt: {
+        crest: null,
+        subtitle: null,
+        watermarkText: "OFFICIAL RECEIPT",
+        showWatermark: true,
+        addressLine1: "23, Odofin Street, Lagos",
+        addressLine2: null,
+        signatoryTitle: "Cashier's Signature",
+        signatoryName: null,
+        signature: null,
+      },
+      updatedAt: null,
+    });
+  });
+
+  it("fills unset receipt fields with defaults around the stored ones", async () => {
+    prisma.businessPreferences.findUnique.mockResolvedValue(
+      storedRow({ receiptShowWatermark: false, receiptSignatoryName: "Authorized Bursar" }),
+    );
+
+    const { displayName, receipt } = await getReceiptPreferences(actor);
+
+    expect(displayName).toBe("G Schools");
+    expect(receipt).toMatchObject({ showWatermark: false, watermarkText: "OFFICIAL RECEIPT", signatoryName: "Authorized Bursar" });
+  });
+
+  it("includes the crest and signature as data URLs, and not the logo", async () => {
+    const updatedAt = new Date("2026-11-25T12:00:00Z");
+    const bytes = Uint8Array.from([1, 2, 3]);
+    prisma.businessPreferenceImages.findMany.mockResolvedValue([
+      { kind: "logo", mimeType: "image/png", size: 3, updatedAt, data: bytes },
+      { kind: "receipt_crest", mimeType: "image/webp", size: 3, updatedAt, data: bytes },
+    ]);
+
+    const result = await getReceiptPreferences(actor);
+
+    expect(result.receipt.crest).toMatchObject({
+      url: `/api/v1/admin/preferences/images/receipt-crest?v=${updatedAt.getTime()}`,
+      dataUrl: "data:image/webp;base64,AQID",
+    });
+    expect(result.receipt.signature).toBeNull();
+    expect(result).not.toHaveProperty("branding");
+  });
+
+  it("only reads the business in the token", async () => {
+    await getReceiptPreferences(actor);
+
+    expect(prisma.businessPreferences.findUnique.mock.calls[0][0].where).toEqual({ businessId: BUSINESS_ID });
+  });
+
+  it("returns 404 for a deleted business", async () => {
+    prisma.businesses.findFirst.mockResolvedValue(null);
+
+    await expect(getReceiptPreferences(actor)).rejects.toMatchObject({ statusCode: 404, code: "BUSINESS_NOT_FOUND" });
   });
 });
 

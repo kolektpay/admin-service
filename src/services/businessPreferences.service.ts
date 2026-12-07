@@ -225,12 +225,42 @@ const touchPreferences = (actor: AdminActor, db: Prisma.TransactionClient) =>
     select: { id: true },
   });
 
+/** The settings without the receipt section, which has its own endpoint. */
+export type BusinessSettingsRecord = Omit<BusinessPreferencesRecord, "receipt">;
+
+/** How receipts look: the receipt section, with the names a receipt is headed with. */
+export type ReceiptPreferencesRecord = Pick<BusinessPreferencesRecord, "businessId" | "businessName" | "receipt"> & {
+  displayName: string;
+  updatedAt: Date | null;
+};
+
 /**
  * The actor's business settings, with defaults for anything not set, and each
- * uploaded image included as a data URL.
+ * uploaded image included as a data URL. Receipt settings are left out: they
+ * come from getReceiptPreferences.
  */
-export const getBusinessPreferences = async (actor: AdminActor): Promise<BusinessPreferencesRecord> =>
-  loadRecord(await findBusiness(actor.businessId), prisma, { withImageData: true });
+export const getBusinessPreferences = async (actor: AdminActor): Promise<BusinessSettingsRecord> => {
+  const record = await loadRecord(await findBusiness(actor.businessId), prisma, { withImageData: true });
+  const { receipt, ...settings } = record;
+  void receipt;
+  return settings;
+};
+
+/**
+ * The actor's business receipt settings (crest, subtitle, watermark, address
+ * lines, signatory and signature), with defaults for anything not set and each
+ * image included as a data URL.
+ */
+export const getReceiptPreferences = async (actor: AdminActor): Promise<ReceiptPreferencesRecord> => {
+  const record = await loadRecord(await findBusiness(actor.businessId), prisma, { withImageData: true });
+  return {
+    businessId: record.businessId,
+    businessName: record.businessName,
+    displayName: record.branding.name,
+    receipt: record.receipt,
+    updatedAt: record.updatedAt,
+  };
+};
 
 /**
  * Change only the settings sent; null puts one back to its default. The audit
