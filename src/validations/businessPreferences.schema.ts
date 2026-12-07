@@ -91,11 +91,6 @@ export const PREFERENCE_IMAGE_SLUGS = {
 
 export type PreferenceImageSlug = keyof typeof PREFERENCE_IMAGE_SLUGS;
 
-// A business ID in the URL, for the public settings endpoint
-export const businessIdParamsSchema = z.object({
-  businessId: z.string().regex(/^[1-9]\d{0,18}$/, { message: "must be a positive whole number" }),
-});
-
 export const preferenceImageParamsSchema = z.object({
   kind: z.enum(Object.keys(PREFERENCE_IMAGE_SLUGS) as [PreferenceImageSlug, ...PreferenceImageSlug[]], {
     message: "must be logo, receipt-crest or signature",
