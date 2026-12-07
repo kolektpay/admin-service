@@ -4,6 +4,7 @@ import { AdminActor } from "../../interfaces/admin.interfaces";
 import {
   getBusinessPreferences,
   getPreferenceImage,
+  getReceiptPreferences,
   removePreferenceImage,
   resetBusinessPreferences,
   updateBusinessPreferences,
@@ -97,24 +98,69 @@ const getImageKind = (req: Request) => PREFERENCE_IMAGE_SLUGS[req.params.kind as
 
 /**
  * @swagger
- * /api/v1/admin/preferences:
+ * /api/v1/admin/preferences/receipt:
  *   get:
- *     summary: View your business's settings
+ *     summary: View your business's receipt settings
  *     description: |
- *       Everything on the Settings page, for the business in your access token.
- *       Unset settings come back as their defaults. Any signed-in admin of the
- *       business can call it, so the dashboard can load the business's branding
- *       straight after login. No extra permission is needed. Each uploaded
- *       image comes with a dataUrl that can be used directly as an img src.
+ *       How the business's payment receipts look: crest, subtitle, watermark,
+ *       address lines, signatory and signature, for the business in your access
+ *       token. Unset settings come back as their defaults, and each uploaded
+ *       image comes with a dataUrl. Any signed-in admin of the business can call it.
  *     tags: [Preferences]
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200:
- *         description: Settings fetched
- *         content: { application/json: { schema: { $ref: '#/components/schemas/BusinessPreferencesResponse' } } }
+ *         description: Receipt settings fetched
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean, example: true }
+ *                 message: { type: string }
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     businessId: { type: integer, example: 12 }
+ *                     businessName: { type: string, example: G Schools Ltd }
+ *                     displayName: { type: string, example: G Schools, description: The name the business shows; the registered name until one is set }
+ *                     receipt: { $ref: '#/components/schemas/BusinessPreferences/properties/receipt' }
+ *                     updatedAt: { type: string, format: date-time, nullable: true }
  *       401: { description: Unauthorized - Invalid or missing access token }
  *       403: { description: No business in the token }
  *       404: { description: Business not found (BUSINESS_NOT_FOUND) }
+ */
+
+/**
+ * @swagger
+ * /api/v1/admin/preferences/{businessId}:
+ *   get:
+ *     summary: View a business's settings
+ *     description: |
+ *       Everything on the Settings page except the receipt settings, for the
+ *       business in the URL (receipt settings come from
+ *       GET /api/v1/admin/preferences/receipt, which needs the access token).
+ *       Public: no access token is needed, so the dashboard can show the
+ *       business's branding before anyone signs in. Unset settings come back as
+ *       their defaults. Each uploaded image comes with a dataUrl that can be
+ *       used directly as an img src. updatedBy is not included.
+ *     tags: [Preferences]
+ *     security: []
+ *     parameters:
+ *       - in: path
+ *         name: businessId
+ *         required: true
+ *         schema: { type: string, pattern: "^[1-9]\\d{0,18}$", example: "12" }
+ *     responses:
+ *       200:
+ *         description: Settings fetched. The same as BusinessPreferences, without the receipt section and updatedBy
+ *         content: { application/json: { schema: { $ref: '#/components/schemas/BusinessPreferencesResponse' } } }
+ *       400:
+ *         description: businessId is not a positive whole number
+ *         content: { application/json: { schema: { $ref: '#/components/schemas/ValidationError' } } }
+ *       404: { description: Business not found (BUSINESS_NOT_FOUND) }
+ *
+ * /api/v1/admin/preferences:
  *   patch:
  *     summary: Save your business's settings
  *     description: |
@@ -268,9 +314,15 @@ const getImageKind = (req: Request) => PREFERENCE_IMAGE_SLUGS[req.params.kind as
  *       403: { description: No business in the token, or missing admin.preferences.update }
  *       404: { description: Nothing uploaded for this kind (IMAGE_NOT_FOUND) }
  */
+// Public: validateRequest has already checked :businessId
 export const getBusinessPreferencesHandler = async (req: Request, res: Response): Promise<void> => {
-  const preferences = await getBusinessPreferences(getActor(req));
+  const preferences = await getBusinessPreferences(BigInt(req.params.businessId as string));
   successResponse(res, "Settings fetched successfully", preferences);
+};
+
+export const getReceiptPreferencesHandler = async (req: Request, res: Response): Promise<void> => {
+  const receipt = await getReceiptPreferences(getActor(req));
+  successResponse(res, "Receipt settings fetched successfully", receipt);
 };
 
 export const updateBusinessPreferencesHandler = async (req: Request, res: Response): Promise<void> => {
