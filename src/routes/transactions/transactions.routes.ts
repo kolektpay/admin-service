@@ -1,6 +1,8 @@
 import { Router } from "express";
 
 import {
+  getPaymentItemTransactionHistoryHandler,
+  getStudentTransactionHistoryHandler,
   getTransactionByReferenceHandler,
   getWalletActivityHandler,
   getWalletTransactionByReferenceNumberHandler,
@@ -19,6 +21,8 @@ import {
   simulateInflowBodySchema,
   transactionQuerySchema,
   transactionReferenceNumberParamsSchema,
+  paymentItemTransactionHistoryParamsSchema,
+  studentTransactionHistoryParamsSchema,
   transactionReferenceParamsSchema,
   transactionWalletIdParamsSchema,
   walletActivityQuerySchema,
@@ -67,6 +71,24 @@ router.post(
   canSimulateInflow,
   validateRequest("body", simulateInflowBodySchema),
   asyncHandler(simulateWalletInflowHandler),
+);
+
+router.get(
+  "/payment-items/:paymentItemId/history",
+  authenticateJWT,
+  canViewTransactions,
+  validateRequest("params", paymentItemTransactionHistoryParamsSchema),
+  validateRequest("query", walletTransactionHistoryQuerySchema),
+  asyncHandler(getPaymentItemTransactionHistoryHandler),
+);
+
+router.get(
+  "/students/:studentId/history",
+  authenticateJWT,
+  canViewTransactions,
+  validateRequest("params", studentTransactionHistoryParamsSchema),
+  validateRequest("query", walletTransactionHistoryQuerySchema),
+  asyncHandler(getStudentTransactionHistoryHandler),
 );
 
 router.get(

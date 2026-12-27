@@ -2,6 +2,7 @@ import { Prisma, UserStatus } from "@prisma/client";
 import bcrypt from "bcrypt";
 
 import prisma from "../config/database";
+import { PASSWORD_LIFETIME_DAYS } from "../constants/password";
 import { addDays, getCurrentTimestamp } from "../helpers/date.helper";
 import { isPrismaErrorCode } from "../helpers/prismaError.helper";
 import { AdminActor } from "../interfaces/admin.interfaces";
@@ -29,7 +30,6 @@ import {
 } from "./role.service";
 
 const saltRounds: number = Number(process.env.SALT_ROUNDS) || 13;
-const PASSWORD_LIFETIME_DAYS = 90;
 
 // ==========================================
 // Shared helpers

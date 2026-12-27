@@ -189,19 +189,14 @@ export const logInService = async (
       user.passwordExpiresAt &&
       isPastDate(new Date(user.passwordExpiresAt))
     ) {
-
-     
-      let reason =
-        "Password usage time has expired and password needs to be changed";
-      failed_login_count = await UserModel.incrementFailedLoginCount(
-        user.id,
-        user.failedLoginCount,
-        MAX_ATTEMPTS,
-      );
-
+      // The password was correct, so this is not a failed attempt and not a
+      // lockout: it is audited as an enforced password rotation
       await UserModel.expirePassword(user.id);
 
-      await AuditModel.logBlockedAccount(user.id, ipaddress, reason);
+      await AuditModel.logPasswordRotationEnforcementOperation(
+        user.id,
+        ipaddress,
+      );
 
       throw new ApiError(
         403,
