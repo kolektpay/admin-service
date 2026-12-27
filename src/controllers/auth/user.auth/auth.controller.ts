@@ -28,6 +28,7 @@ import {
   logInService,
   passwordValidatorService,
 } from "../../../services/auth.service";
+import ApiError from "../../../utils/apiError";
 import { extractRequestMetadata } from "../../../utils/request.metadata";
 import { successResponse, errorResponse } from "../../../utils/response.util";
 
@@ -174,16 +175,20 @@ export const loginHandler = async (
       `Invalid credentials. ${3 - result.failedLoginCount!} attempts remaining`,
       401,
     );
-  } else if (!code && userInfo.mustChangePassword && userInfo.totpSecret) {
+  } else if (userInfo.mustChangePassword && userInfo.totpSecret) {
+    // Checked with or without a 2FA code: until the password is changed there
+    // is no token to give, so this is an error, not a success
     const passwordCheck = await passwordValidatorService(
       userInfo.password,
       password,
     );
 
     if (passwordCheck) {
-      return successResponse(
+      return errorResponse(
         res,
-        "Please change your old password to a new one",
+        "Your password has expired or must be changed. Please change it to a new one.",
+        403,
+        "PASSWORD_CHANGE_REQUIRED",
       );
     }
 
@@ -269,7 +274,14 @@ export const loginHandler = async (
         const message =
           error instanceof Error ? error.message : "Invalid login details";
 
-        const statusCode = message.includes("Account blocked") ? 403 : 401;
+        // logInService throws ApiError with the right status (403 for an
+        // expired password or a block)
+        const statusCode =
+          error instanceof ApiError
+            ? error.statusCode
+            : message.includes("Account blocked")
+              ? 403
+              : 401;
 
         return errorResponse(res, message, statusCode);
       }
@@ -304,6 +316,8 @@ export const loginHandler = async (
       return errorResponse(
         res,
         "Please change your temporary password to a new password.",
+        403,
+        "PASSWORD_CHANGE_REQUIRED",
       );
     }
 
@@ -400,7 +414,14 @@ export const loginHandler = async (
       const message =
         error instanceof Error ? error.message : "Invalid login details";
 
-      const statusCode = message.includes("Account blocked") ? 403 : 401;
+      // logInService throws ApiError with the right status (403 for an
+      // expired password or a block)
+      const statusCode =
+        error instanceof ApiError
+          ? error.statusCode
+          : message.includes("Account blocked")
+            ? 403
+            : 401;
 
       return errorResponse(res, message, statusCode);
     }

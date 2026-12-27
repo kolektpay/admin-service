@@ -1,7 +1,9 @@
 import { Prisma, UserStatus } from "@prisma/client";
 
 import prisma from "../config/database";
+import { PASSWORD_LIFETIME_DAYS } from "../constants/password";
 import {
+  addDays,
   getCurrentTimestamp,
   getTimestampMinutesFromNow,
 } from "../helpers/date.helper";
@@ -200,7 +202,11 @@ export class UserModel {
     });
   }
 
-  /** The password always changes; an admin block or leave stays in place. */
+  /**
+   * The password always changes and gets a fresh expiry date, so a password
+   * that had expired does not block the account again at the next login.
+   * An admin block or leave stays in place.
+   */
   static async updatePasswordAndResetMustChangeToFalse(
     userId: string,
     hashedPassword: string,
@@ -211,6 +217,7 @@ export class UserModel {
         data: {
           password: hashedPassword,
           mustChangePassword: false,
+          passwordExpiresAt: addDays(new Date(), PASSWORD_LIFETIME_DAYS),
           createdAt: getCurrentTimestamp(),
           failedLoginCount: 0,
         },
