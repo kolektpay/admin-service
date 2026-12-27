@@ -14,10 +14,13 @@ import {
   getWalletTransactions,
   simulateWalletInflow,
 } from "../thirdPartyService/transactions.services";
+import { resolveOwnerWalletId, WalletOwner } from "../services/walletHistory.service";
 import { sendPaymentServiceResult } from "../utils/paymentServiceResponse.util";
 import {
   SimulateInflowBody,
   WalletActivityQuery,
+  PaymentItemTransactionHistoryParams,
+  StudentTransactionHistoryParams,
   WalletTransactionHistoryQuery,
 } from "../validations/transaction.schema";
 
@@ -321,6 +324,11 @@ export const getWalletTransactionByReferenceNumberHandler = async (
  *         schema:
  *           type: string
  *           format: date-time
+ *       - in: query
+ *         name: account_number
+ *         description: Only transactions to or from this bank account (the payer for money in, the recipient for money out)
+ *         schema:
+ *           type: string
  *     responses:
  *       200:
  *         description: Transactions retrieved successfully
@@ -495,4 +503,200 @@ export const simulateWalletInflowHandler = async (req: Request, res: Response): 
     "Inflow simulated successfully",
     "Could not simulate inflow",
   );
+};
+
+/**
+ * Looks up the owner's wallet in the admin's business, then returns its
+ * transactions with the owner attached so the client knows which wallet it read.
+ */
+const sendOwnerTransactionHistory = async (
+  req: Request,
+  res: Response,
+  owner: WalletOwner,
+): Promise<void> => {
+  const walletId = await resolveOwnerWalletId(req.businessId!, owner);
+  const filters = req.query as unknown as WalletTransactionHistoryQuery;
+  const result = await getWalletTransactions(walletId, filters);
+
+  if (!result || result.success === false) {
+    return sendPaymentServiceResult(res, result, "", "Could not retrieve transactions");
+  }
+
+  const history = result.data !== undefined ? result.data : result;
+  return sendPaymentServiceResult(
+    res,
+    { data: { owner: { ...owner, walletId }, history } },
+    "Transactions retrieved successfully",
+    "Could not retrieve transactions",
+  );
+};
+
+/**
+ * @swagger
+ * /api/v1/admin/transactions/payment-items/{paymentItemId}/history:
+ *   get:
+ *     summary: Transaction history of a payment item wallet
+ *     description: Money in (credit) and money out (debit) of a payment item's wallet in the logged in admin's business (from the JWT), with optional filters.
+ *     tags:
+ *       - Transactions
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: paymentItemId
+ *         required: true
+ *         description: The payment item whose wallet history to show
+ *         schema:
+ *           type: integer
+ *           example: 10
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *           maximum: 100
+ *       - in: query
+ *         name: transaction_type
+ *         description: credit is money in, debit is money out
+ *         schema:
+ *           type: string
+ *           enum: [credit, debit]
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [pending, completed, failed, cancelled]
+ *       - in: query
+ *         name: from_date
+ *         description: Start date
+ *         schema:
+ *           type: string
+ *           format: date-time
+ *       - in: query
+ *         name: to_date
+ *         description: End date, not before from_date
+ *         schema:
+ *           type: string
+ *           format: date-time
+ *       - in: query
+ *         name: account_number
+ *         description: Only transactions to or from this bank account (the payer for money in, the recipient for money out)
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Transactions retrieved successfully
+ *         content:
+ *           application/json:
+ *             example:
+ *               success: true
+ *               message: Transactions retrieved successfully
+ *               data:
+ *                 owner: { type: payment_item, id: 10, walletId: 3f6c1a2e-8b4d-4c1e-9a7f-2d5e6b7c8a90 }
+ *                 history: {}
+ *       400:
+ *         description: Invalid paymentItemId or filter
+ *       403:
+ *         description: Missing admin.recent_transactions.view permission
+ *       404:
+ *         description: Payment item not found in your business, or it has no wallet yet
+ *       502:
+ *         description: Wallet service request failed
+ */
+export const getPaymentItemTransactionHistoryHandler = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  const { paymentItemId } = req.params as unknown as PaymentItemTransactionHistoryParams;
+  return sendOwnerTransactionHistory(req, res, { type: "payment_item", id: paymentItemId });
+};
+
+/**
+ * @swagger
+ * /api/v1/admin/transactions/students/{studentId}/history:
+ *   get:
+ *     summary: Transaction history of a student wallet
+ *     description: Money in (credit) and money out (debit) of a student's wallet in the logged in admin's business (from the JWT), with optional filters.
+ *     tags:
+ *       - Transactions
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: studentId
+ *         required: true
+ *         description: The student whose wallet history to show
+ *         schema:
+ *           type: integer
+ *           example: 5
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *           maximum: 100
+ *       - in: query
+ *         name: transaction_type
+ *         description: credit is money in, debit is money out
+ *         schema:
+ *           type: string
+ *           enum: [credit, debit]
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [pending, completed, failed, cancelled]
+ *       - in: query
+ *         name: from_date
+ *         description: Start date
+ *         schema:
+ *           type: string
+ *           format: date-time
+ *       - in: query
+ *         name: to_date
+ *         description: End date, not before from_date
+ *         schema:
+ *           type: string
+ *           format: date-time
+ *       - in: query
+ *         name: account_number
+ *         description: Only transactions to or from this bank account (the payer for money in, the recipient for money out)
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Transactions retrieved successfully
+ *         content:
+ *           application/json:
+ *             example:
+ *               success: true
+ *               message: Transactions retrieved successfully
+ *               data:
+ *                 owner: { type: student, id: 5, walletId: 3f6c1a2e-8b4d-4c1e-9a7f-2d5e6b7c8a90 }
+ *                 history: {}
+ *       400:
+ *         description: Invalid studentId or filter
+ *       403:
+ *         description: Missing admin.recent_transactions.view permission
+ *       404:
+ *         description: The student has no wallet in your business
+ *       502:
+ *         description: Wallet service request failed
+ */
+export const getStudentTransactionHistoryHandler = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  const { studentId } = req.params as unknown as StudentTransactionHistoryParams;
+  return sendOwnerTransactionHistory(req, res, { type: "student", id: studentId });
 };

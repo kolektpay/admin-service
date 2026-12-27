@@ -42,12 +42,23 @@ export const walletTransactionHistoryQuerySchema = z
     status: z.enum(["pending", "completed", "failed", "cancelled"]).optional(),
     from_date: transactionDateSchema.optional(),
     to_date: transactionDateSchema.optional(),
+    // Bank account on either side: the payer for money in, the recipient for money out
+    account_number: z.string().trim().regex(/^\d{1,20}$/, "account_number must contain only digits").optional(),
   })
   .refine(
     (value) =>
       !value.from_date || !value.to_date || new Date(value.from_date) <= new Date(value.to_date),
     { message: "from_date must be before to_date", path: ["to_date"] },
   );
+
+// Route params for the payment item and student wallet history endpoints
+export const paymentItemTransactionHistoryParamsSchema = z.object({
+  paymentItemId: z.coerce.number().int().positive(),
+});
+
+export const studentTransactionHistoryParamsSchema = z.object({
+  studentId: z.coerce.number().int().positive(),
+});
 
 export const transactionReferenceParamsSchema = z.object({
   reference: z.string().trim().min(1).max(100),
@@ -82,5 +93,9 @@ export const simulateInflowBodySchema = z.object({
 });
 
 export type WalletTransactionHistoryQuery = z.infer<typeof walletTransactionHistoryQuerySchema>;
+export type PaymentItemTransactionHistoryParams = z.infer<
+  typeof paymentItemTransactionHistoryParamsSchema
+>;
+export type StudentTransactionHistoryParams = z.infer<typeof studentTransactionHistoryParamsSchema>;
 export type WalletActivityQuery = z.infer<typeof walletActivityQuerySchema>;
 export type SimulateInflowBody = z.infer<typeof simulateInflowBodySchema>;
