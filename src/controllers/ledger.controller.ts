@@ -31,6 +31,18 @@ import { LedgerExportQuery, LedgerQuery } from "../validations/ledger.schema";
  *           type: string
  *           example: "2026-04-30"
  *       - in: query
+ *         name: transactionType
+ *         description: Filter by entry type
+ *         schema:
+ *           type: string
+ *           enum: [credit, debit]
+ *       - in: query
+ *         name: status
+ *         description: Filter by ledger entry status
+ *         schema:
+ *           type: string
+ *           enum: [pending, completed, failed, reversed]
+ *       - in: query
  *         name: page
  *         schema:
  *           type: integer
