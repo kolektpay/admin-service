@@ -2,6 +2,10 @@ import { z } from "zod";
 
 export const MAX_LEDGER_ENTRIES_PER_PAGE = 100;
 
+// Same values the wallet service accepts on GET /ledger
+export const LEDGER_TRANSACTION_TYPES = ["credit", "debit"] as const;
+export const LEDGER_STATUSES = ["pending", "completed", "failed", "reversed"] as const;
+
 // The wallet service accepts ISO dates ("2026-04-01") or date-times ("2026-04-01T00:00:00Z")
 const dateSchema = z.union([z.iso.datetime({ offset: true }), z.iso.date()]);
 
@@ -17,6 +21,8 @@ export const ledgerQuerySchema = z
     walletId: z.string().trim().min(1),
     startDate: dateSchema.optional(),
     endDate: dateSchema.optional(),
+    transactionType: z.enum(LEDGER_TRANSACTION_TYPES).optional(),
+    status: z.enum(LEDGER_STATUSES).optional(),
     page: z.coerce.number().int().positive().default(1),
     limit: z.coerce.number().int().positive().max(MAX_LEDGER_ENTRIES_PER_PAGE).default(10),
   })
